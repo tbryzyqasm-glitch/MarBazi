@@ -19,3 +19,5 @@
 نکته:
 این ZIP سورس پروژه و تنظیمات ساخت خودکار است، نه APK آماده نصب.
 برای ساخت، GitHub Actions از Java 17، Gradle 8.7 و Android SDK 35 استفاده می‌کند.
+
+Build workflow updated to use the current Android SDK package setup.
