@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>مار بازی</title>
+<style>
+:root{--bg:#081321;--snake:#43f5d2;--food:#ff4fa3;--text:#f4f7ff;--panel:#101d30}
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(--text);font-family:Tahoma,Arial,sans-serif}
+#game{position:fixed;inset:0;width:100vw;height:100vh;display:block;touch-action:none}
+#scoreBox{position:fixed;top:14px;right:14px;z-index:3;padding:9px 15px;border-radius:12px;background:#07101dcc;border:1px solid #ffffff30;color:#fff;font-size:15px;backdrop-filter:blur(6px)}
+#scoreBox b{color:#ffd166;font-size:20px;margin-right:6px}
+.overlay{position:fixed;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;padding:18px;background:#030914d9;backdrop-filter:blur(7px)}
+.overlay.hidden{display:none}
+.panel{width:min(440px,100%);max-height:92vh;overflow:auto;background:#101d30;border:1px solid #49617e;border-radius:20px;padding:22px;box-shadow:0 20px 70px #0009;text-align:center}
+h1,h2{margin:0 0 12px;color:var(--snake)}
+p{line-height:1.9;color:#c5d2e5;margin:8px 0 18px}
+button,select{font: bold 14px Tahoma;border:1px solid #536b89;border-radius:11px;padding:12px 15px;background:#20324d;color:#fff;cursor:pointer}
+button.primary{background:linear-gradient(135deg,#43f5d2,#70b8ff);color:#06131b;border:0}
+button:hover{filter:brightness(1.12)}
+.buttons{display:flex;gap:9px;justify-content:center;flex-wrap:wrap}
+.settingRow{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:13px 0;text-align:right}
+.settingRow label{font-size:14px;color:#e4edfa}
+.settingRow select{min-width:175px}
+.colors{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+.colors input{width:38px;height:34px;border:0;background:transparent;padding:0}
+.sectionTitle{margin:20px 0 8px;padding-top:14px;border-top:1px solid #ffffff20;color:#ffd166;text-align:right;font-size:15px}
+#touchControls{position:fixed;bottom:15px;left:50%;transform:translateX(-50%);z-index:2;display:none;grid-template-columns:repeat(3,48px);gap:5px}
+#touchControls button{padding:9px 0;background:#101d30bb}
+#touchControls button:nth-child(1){grid-column:2}
+#touchControls button:nth-child(2){grid-column:3;grid-row:2}
+#touchControls button:nth-child(3){grid-column:2;grid-row:2}
+#touchControls button:nth-child(4){grid-column:1;grid-row:2}
+@media(max-width:700px){#touchControls{display:grid}.panel{padding:18px}.settingRow select{min-width:145px}}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="scoreBox">امتیاز <b id="score">۰</b></div>
+<div id="overlay" class="overlay">
+ <div class="panel" id="mainPanel">
+  <h1 id="headline">مار بازی</h1>
+  <p id="message">برای شروع بازی آماده‌ای؟ با خوردن خوراکی‌ها امتیاز بگیر و مراقب برخورد با موانع و دیواره‌ها باش.</p>
+  <div class="buttons">
+   <button class="primary" id="startBtn">شروع بازی</button>
+   <button id="settingsBtn">تنظیمات</button>
+  </div>
+ </div>
+ <div class="panel" id="settingsPanel" style="display:none">
+  <h2>تنظیمات بازی</h2>
+  <div class="settingRow"><label for="difficulty">سطح بازی</label>
+   <select id="difficulty">
+    <option value="easy">آسان</option>
+    <option value="medium">متوسط</option>
+    <option value="hard">سخت</option>
+   </select>
+  </div>
+  <div class="sectionTitle">ظاهر بازی</div>
+  <div class="settingRow"><label for="groundColor">رنگ زمین</label><div class="colors"><input id="groundColor" type="color" value="#081321"></div></div>
+  <div class="settingRow"><label for="snakeColor">رنگ مار</label><div class="colors"><input id="snakeColor" type="color" value="#43f5d2"></div></div>
+  <div class="settingRow"><label for="snakeShape">شکل مار</label>
+   <select id="snakeShape"><option value="round">گرد و نرم</option><option value="square">مربعی</option><option value="circle">دایره‌ای</option></select>
+  </div>
+  <div class="settingRow"><label for="foodCategory">نوع خوراکی‌ها</label>
+   <select id="foodCategory"><option value="fruits">میوه‌جات</option><option value="vegetables">سبزی‌جات</option><option value="animals">حیوانات کوچک</option></select>
+  </div>
+  <div class="buttons">
+   <button class="primary" id="saveSettings">ذخیره تنظیمات</button>
+   <button id="backBtn">بازگشت</button>
+  </div>
+ </div>
+</div>
+<div id="touchControls" aria-label="کنترل لمسی">
+ <button data-dir="up">▲</button><button data-dir="left">◀</button><button data-dir="down">▼</button><button data-dir="right">▶</button>
+</div>
+<script>
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+const scoreEl=document.getElementById('score'),scoreBox=document.getElementById('scoreBox');
+const overlay=document.getElementById('overlay'),mainPanel=document.getElementById('mainPanel'),settingsPanel=document.getElementById('settingsPanel');
+const headline=document.getElementById('headline'),message=document.getElementById('message');
+const startBtn=document.getElementById('startBtn');
+const cols=40,rows=26;
+let cell=20,snake=[],dir={x:1,y:0},nextDir={x:1,y:0},food={x:20,y:13},obstacles=[];
+let score=0,best=Number(localStorage.getItem('snakeBestScore')||0),running=false,paused=false,gameOver=false,last=0,acc=0,step=180;
+let groundColor='#081321',snakeColor='#43f5d2',snakeShape='round',difficulty='easy',foodCategory='fruits',foodEmoji='🍎',foodMoveTimer=0,particles=[]; 
+const foodSets={fruits:['🍎','🍐','🍊','🍇','🍓','🍉','🍒','🍌'],vegetables:['🥕','🥒','🥦','🌽','🍅','🫑','🥬','🍆'],animals:['🐭','🐥','🐹','🐰','🐸','🐿️','🦔','🐢']};
+function fa(n){return Number(n).toLocaleString('fa-IR')}
+function resize(){const dpr=Math.min(devicePixelRatio||1,2);canvas.width=Math.floor(innerWidth*dpr);canvas.height=Math.floor(innerHeight*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);cell=Math.min(innerWidth/cols,innerHeight/rows);draw()}
+addEventListener('resize',resize);
+function config(){const d=difficulty;let speed=180,count=5;if(d==='medium'){speed=155;count=12}if(d==='hard'){speed=125;count=22}return {speed,count}}
+function randCell(){return {x:Math.floor(Math.random()*cols),y:Math.floor(Math.random()*rows)}}
+function occupied(p){return snake.some(s=>s.x===p.x&&s.y===p.y)||obstacles.some(o=>o.x===p.x&&o.y===p.y)}
+function randFood(){let p;do{p=randCell()}while(occupied(p));const choices=foodSets[foodCategory]||foodSets.fruits;foodEmoji=choices[Math.floor(Math.random()*choices.length)];return p}
+function makeObstacles(count){obstacles=[];let tries=0;while(obstacles.length<count&&tries++<300){const p=randCell();if(p.x<5&&p.y>9&&p.y<17)continue;if(!occupied(p))obstacles.push(p)}}
+function reset(){const c=config();snake=[{x:12,y:13},{x:11,y:13},{x:10,y:13},{x:9,y:13}];dir={x:1,y:0};nextDir={x:1,y:0};score=0;step=c.speed;makeObstacles(c.count);food=randFood();particles=[];running=true;paused=false;gameOver=false;acc=0;last=0;scoreEl.textContent=fa(score);overlay.classList.add('hidden');scoreBox.style.display='block';requestAnimationFrame(loop)}
+function setDirection(x,y){if(x!==-dir.x||y!==-dir.y)nextDir={x,y}}
+function finish(){running=false;gameOver=true;if(score>best){best=score;localStorage.setItem('snakeBestScore',best)}headline.textContent='بازی تمام شد';message.innerHTML='امتیاز این بازی: <b style="color:#ffd166">'+fa(score)+'</b><br>بهترین امتیاز: <b style="color:#43f5d2">'+fa(best)+'</b>';startBtn.textContent='بازی دوباره';mainPanel.style.display='block';settingsPanel.style.display='none';overlay.classList.remove('hidden')}
+function tick(){dir=nextDir;const head={x:snake[0].x+dir.x,y:snake[0].y+dir.y};if(foodCategory==='animals'){foodMoveTimer++;const dx=food.x-head.x,dy=food.y-head.y;if(Math.abs(dx)+Math.abs(dy)<=5&&foodMoveTimer>=3){const options=[{x:food.x+(dx===0?0:Math.sign(dx)),y:food.y},{x:food.x,y:food.y+(dy===0?0:Math.sign(dy))},{x:food.x+(Math.random()<.5?-1:1),y:food.y},{x:food.x,y:food.y+(Math.random()<.5?-1:1)}];for(const candidate of options){if(candidate.x>=0&&candidate.x<cols&&candidate.y>=0&&candidate.y<rows&&!occupied(candidate)&&!(candidate.x===head.x&&candidate.y===head.y)){food=candidate;break}}foodMoveTimer=0}}if(head.x<0||head.x>=cols||head.y<0||head.y>=rows||snake.slice(0,-1).some(s=>s.x===head.x&&s.y===head.y)||obstacles.some(o=>o.x===head.x&&o.y===head.y)){finish();return}snake.unshift(head);if(head.x===food.x&&head.y===food.y){score+=10;food=randFood();foodMoveTimer=0;step=Math.max(95,config().speed-Math.floor(score/50)*5);scoreEl.textContent=fa(score);if(score>best)best=score}else snake.pop()}
+function rounded(x,y,w,h,r){ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill()}
+function draw(){const w=innerWidth,h=innerHeight;ctx.clearRect(0,0,w,h);ctx.fillStyle=groundColor;ctx.fillRect(0,0,w,h);
+ const ox=(w-cols*cell)/2,oy=(h-rows*cell)/2;
+ ctx.save();ctx.translate(ox,oy);
+ ctx.strokeStyle='#ffffff0b';ctx.lineWidth=1;for(let x=0;x<=cols;x++){ctx.beginPath();ctx.moveTo(x*cell,0);ctx.lineTo(x*cell,rows*cell);ctx.stroke()}for(let y=0;y<=rows;y++){ctx.beginPath();ctx.moveTo(0,y*cell);ctx.lineTo(cols*cell,y*cell);ctx.stroke()}
+ ctx.save();ctx.strokeStyle=snakeColor;ctx.lineWidth=Math.max(3,cell*.12);ctx.shadowColor=snakeColor;ctx.shadowBlur=cell*.45;ctx.strokeRect(ctx.lineWidth/2,ctx.lineWidth/2,cols*cell-ctx.lineWidth,rows*cell-ctx.lineWidth);ctx.restore();
+ obstacles.forEach(o=>{ctx.fillStyle='#74849b';rounded(o.x*cell+cell*.12,o.y*cell+cell*.12,cell*.76,cell*.76,Math.max(2,cell*.15))});
+ ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';ctx.font=`${Math.max(14,cell*.76)}px "Segoe UI Emoji","Apple Color Emoji",sans-serif`;ctx.shadowColor='#000';ctx.shadowBlur=4;ctx.fillText(foodEmoji,(food.x+.5)*cell,(food.y+.52)*cell);ctx.restore();
+ snake.forEach((s,i)=>{const x=s.x*cell+cell*.08,y=s.y*cell+cell*.08,z=cell*.84;ctx.fillStyle=snakeColor;ctx.shadowBlur=i===0?cell*.5:cell*.2;ctx.shadowColor=snakeColor;if(snakeShape==='circle'){ctx.beginPath();ctx.arc(x+z/2,y+z/2,z/2,0,Math.PI*2);ctx.fill()}else if(snakeShape==='square'){ctx.fillRect(x,y,z,z)}else rounded(x,y,z,z,cell*.22);ctx.shadowBlur=0;if(i===0){ctx.fillStyle='#06131b';ctx.beginPath();ctx.arc(x+z/2+dir.x*cell*.12-dir.y*cell*.15,y+z/2+dir.y*cell*.12+dir.x*cell*.15,Math.max(1.5,cell*.07),0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.arc(x+z/2+dir.x*cell*.12+dir.y*cell*.15,y+z/2+dir.y*cell*.12-dir.x*cell*.15,Math.max(1.5,cell*.07),0,Math.PI*2);ctx.fill();
+ if(Math.floor(Date.now()/1000)%5===0 && Date.now()%1000<350){ctx.save();ctx.strokeStyle='#ff3030';ctx.lineWidth=Math.max(2,cell*.09);ctx.lineCap='round';ctx.beginPath();const tx=x+z/2+dir.x*cell*.42,ty=y+z/2+dir.y*cell*.42;ctx.moveTo(tx,ty);ctx.lineTo(tx+dir.x*cell*.42,ty+dir.y*cell*.42);ctx.stroke();ctx.beginPath();ctx.moveTo(tx+dir.x*cell*.42,ty+dir.y*cell*.42);ctx.lineTo(tx+dir.x*cell*.55-dir.y*cell*.12,ty+dir.y*cell*.55+dir.x*cell*.12);ctx.moveTo(tx+dir.x*cell*.42,ty+dir.y*cell*.42);ctx.lineTo(tx+dir.x*cell*.55+dir.y*cell*.12,ty+dir.y*cell*.55-dir.x*cell*.12);ctx.stroke();ctx.restore()}}});
+ ctx.restore()}
+function loop(t){if(!running)return;if(!last)last=t;acc+=Math.min(50,t-last);last=t;while(acc>=step){tick();acc-=step;if(!running)break}draw();if(running)requestAnimationFrame(loop)}
+function showSettings(){mainPanel.style.display='none';settingsPanel.style.display='block';overlay.classList.remove('hidden')}
+document.getElementById('settingsBtn').onclick=showSettings;
+document.getElementById('backBtn').onclick=()=>{settingsPanel.style.display='none';mainPanel.style.display='block'};
+document.getElementById('saveSettings').onclick=()=>{difficulty=document.getElementById('difficulty').value;groundColor=document.getElementById('groundColor').value;snakeColor=document.getElementById('snakeColor').value;snakeShape=document.getElementById('snakeShape').value;foodCategory=document.getElementById('foodCategory').value;food=randFood();draw();settingsPanel.style.display='none';mainPanel.style.display='block';message.textContent='تنظیمات ذخیره شد. برای شروع بازی آماده‌ای؟'};
+startBtn.onclick=reset;
+document.addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k))e.preventDefault();if(k==='arrowup'||k==='w')setDirection(0,-1);if(k==='arrowdown'||k==='s')setDirection(0,1);if(k==='arrowleft'||k==='a')setDirection(-1,0);if(k==='arrowright'||k==='d')setDirection(1,0);if((k==='enter'||k==='shift')&&!running)reset()});
+document.querySelectorAll('[data-dir]').forEach(b=>b.addEventListener('click',()=>{const d=b.dataset.dir;if(d==='up')setDirection(0,-1);if(d==='down')setDirection(0,1);if(d==='left')setDirection(-1,0);if(d==='right')setDirection(1,0)}));
+scoreBox.style.display='none';resize();draw();
+</script>
+</body></html>
